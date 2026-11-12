@@ -68,6 +68,7 @@ import com.lyricsflow.player.ui.widgets.backdrop.backdrops.layerBackdrop
 import com.lyricsflow.player.ui.widgets.backdrop.backdrops.rememberLayerBackdrop
 import com.lyricsflow.player.ui.widgets.basic.SearchTextField
 import com.lyricsflow.player.ui.widgets.glass.LocalAppBackdrop
+import com.lyricsflow.player.ui.widgets.glass.LocalInsideAppBackdrop
 import com.lyricsflow.player.ui.widgets.glass.iosPressScale
 import com.lyricsflow.player.ui.widgets.glass.liquidGlass
 import com.lyricsflow.player.ui.widgets.glass.liquidGlassCircle
@@ -191,8 +192,12 @@ fun MusicDetailPage(
                             )
 
                             Spacer(modifier = Modifier.height(28.dp))
+                            // Local hero LayerBackdrop is passed to nested glass surfaces; they are
+                            // drawn outside the artwork box that records into it, so opt out of the
+                            // root self-draw guard to keep real refraction.
                             androidx.compose.runtime.CompositionLocalProvider(
-                                LocalAppBackdrop provides heroArtBackdrop
+                                LocalAppBackdrop provides heroArtBackdrop,
+                                LocalInsideAppBackdrop provides false
                             ) {
                                 actionContent()
                             }
@@ -234,8 +239,11 @@ fun MusicDetailPage(
             }
         }
 
+        // The top bar overlays (sibling of) the LazyColumn that records into pageBackdrop,
+        // so its glass can safely refract pageBackdrop without a self-draw.
         androidx.compose.runtime.CompositionLocalProvider(
-            LocalAppBackdrop provides pageBackdrop
+            LocalAppBackdrop provides pageBackdrop,
+            LocalInsideAppBackdrop provides false
         ) {
             MusicDetailTopBar(
                 title = title,

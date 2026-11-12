@@ -1488,6 +1488,7 @@ fun LazyItemScope.LyricItem(
                                         for (lineIdx in 0 until lineCount) {
                                             val lineSegs = segmentsByLine[lineIdx]
                                             if (lineSegs.isEmpty()) continue
+                                            // Clip midpoints need visual (left-to-right) ordering regardless of script
                                             lineSegs.sortBy { it.wordLeft }
                                             lineSegs.first().clipLeft = -16f
                                             lineSegs.last().clipRight = size.width + 16f
@@ -1495,6 +1496,10 @@ fun LazyItemScope.LyricItem(
                                                 val mid = (lineSegs[m].wordRight + lineSegs[m + 1].wordLeft) * 0.5f
                                                 lineSegs[m].clipRight = mid
                                                 lineSegs[m + 1].clipLeft = mid
+                                            }
+                                            if (isRtlLine) {
+                                                // Natural reading order for RTL: right-to-left
+                                                lineSegs.sortByDescending { it.wordLeft }
                                             }
                                             allWordSegments.addAll(lineSegs)
                                         }
@@ -1507,7 +1512,9 @@ fun LazyItemScope.LyricItem(
                                             allWordSegments.fastForEach { seg ->
                                                 val unit = seg.unit
                                                 val wordElapsedMs = nowMs - unit.startTimeMs
-                                                val risePx = AmlAnimationCurves.wordRiseOffsetPx(wordElapsedMs)
+                                                // Normalize the spring curve (peak -9px) and re-scale to WORD_FLOAT_MAX_DP (3.6dp)
+                                                val riseNormalized = AmlAnimationCurves.wordRiseOffsetPx(wordElapsedMs) / AmlAnimationCurves.WORD_RISE_PEAK_PX
+                                                val risePx = -riseNormalized * AmlAnimationCurves.WORD_FLOAT_MAX_DP * density
                                                 val pct = unit.computeProgress(nowMs)
 
                                                 val segWidth = (seg.wordRight - seg.wordLeft).coerceAtLeast(4f)
@@ -1564,7 +1571,8 @@ fun LazyItemScope.LyricItem(
                                                             charTotal = charSeg.trimmedLen
                                                         )
                                                         val dxPx = empState.dxEm * fontSizePx
-                                                        val dyPx = empState.dyPx
+                                                        // Scale the emphasis rise onto the same 3.6dp peak as the word rise
+                                                        val dyPx = -(empState.dyPx / AmlAnimationCurves.WORD_RISE_PEAK_PX) * AmlAnimationCurves.WORD_FLOAT_MAX_DP * density
 
                                                         withTransform({
                                                             translate(left = dxPx, top = dyPx)

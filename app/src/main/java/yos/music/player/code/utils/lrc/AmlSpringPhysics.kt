@@ -260,6 +260,12 @@ data class InterludeDotsVisualState(
 object AmlAnimationCurves {
     // ── Word Rise Curve (-9f peak ~ -3.5dp, 2000ms duration, 64 frames) from `lyrics-animator.js` & `yourLyrics` ──
     const val WORD_RISE_PEAK_PX = -9f
+
+    /**
+     * Active word vertical lift in dp (slightly increased from ~3.5dp to 3.6dp per plan).
+     * The spring curve above is normalized and re-scaled to this dp peak at draw time.
+     */
+    const val WORD_FLOAT_MAX_DP = 3.6f
     private const val WORD_RISE_DURATION_MS = 2000f
     private const val WORD_RISE_FRAMES = 64
 

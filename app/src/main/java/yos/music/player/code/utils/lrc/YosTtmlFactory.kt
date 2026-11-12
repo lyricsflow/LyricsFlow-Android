@@ -170,14 +170,17 @@ class LyricsflowTtmlFactory {
                 } else if (hasMultipleAgents && primaryAgentLower != null) {
                     agentLower != primaryAgentLower
                 } else {
-                    (agentLower == "v2" || agentLower == "v2000" || oppositeAgents.contains(agentLower)) &&
-                        distinctLineAgents.size > 1
+                    // A lone `v2` / `v2000` / known group agent is the opposite voice even when it is
+                    // the only distinct agent on the line (matches `ttml-parser.js` parseAgents).
+                    agentLower == "v2" || agentLower == "v2000" || oppositeAgents.contains(agentLower)
                 }
                 otherSideForLines.add(isOpposite)
             }
 
-            // Guard: if every line was marked opposite (solo track with a single non-v1 agent), reset to false
-            if (otherSideForLines.all { it }) {
+            // Guard: if every line was marked opposite (solo track with a single non-v1 agent), reset
+            // to false — but keep single-line files intact so an explicit v2 line still reads as the
+            // opposite voice.
+            if (otherSideForLines.size > 1 && otherSideForLines.all { it }) {
                 for (idx in otherSideForLines.indices) {
                     otherSideForLines[idx] = false
                 }

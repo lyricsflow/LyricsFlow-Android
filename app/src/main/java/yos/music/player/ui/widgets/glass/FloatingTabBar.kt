@@ -599,49 +599,12 @@ private fun AppleMusicTabIcon(
             )
         }
         AppleMusicTabIconType.RADIO -> {
-            Canvas(modifier = modifier.padding(1.dp)) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                drawCircle(color = tint, radius = size.minDimension * 0.11f, center = center)
-                val strokeWidth = size.minDimension * 0.085f
-                val innerR = size.minDimension * 0.26f
-                val outerR = size.minDimension * 0.44f
-                drawArc(
-                    color = tint,
-                    startAngle = 140f,
-                    sweepAngle = 80f,
-                    useCenter = false,
-                    topLeft = Offset(center.x - innerR, center.y - innerR),
-                    size = Size(innerR * 2, innerR * 2),
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-                drawArc(
-                    color = tint,
-                    startAngle = -40f,
-                    sweepAngle = 80f,
-                    useCenter = false,
-                    topLeft = Offset(center.x - innerR, center.y - innerR),
-                    size = Size(innerR * 2, innerR * 2),
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-                drawArc(
-                    color = tint,
-                    startAngle = 135f,
-                    sweepAngle = 90f,
-                    useCenter = false,
-                    topLeft = Offset(center.x - outerR, center.y - outerR),
-                    size = Size(outerR * 2, outerR * 2),
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-                drawArc(
-                    color = tint,
-                    startAngle = -45f,
-                    sweepAngle = 90f,
-                    useCenter = false,
-                    topLeft = Offset(center.x - outerR, center.y - outerR),
-                    size = Size(outerR * 2, outerR * 2),
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-            }
+            Icon(
+                painter = painterResource(id = R.drawable.ic_uitabbar_stats),
+                contentDescription = "Stats",
+                tint = tint,
+                modifier = modifier
+            )
         }
     }
 }
