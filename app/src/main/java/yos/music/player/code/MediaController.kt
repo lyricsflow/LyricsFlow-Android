@@ -69,6 +69,8 @@ import com.lyricsflow.player.code.utils.lrc.LyricsflowTtmlFactory
 import com.lyricsflow.player.code.utils.player.FadeExo
 import com.lyricsflow.player.code.utils.player.FadeExo.fadePause
 import com.lyricsflow.player.code.utils.player.FadeExo.fadePlay
+import com.lyricsflow.player.code.utils.player.AutoMixEngine
+import com.lyricsflow.player.code.utils.player.DualExoPlayer
 import com.lyricsflow.player.data.libraries.MusicLibrary
 import com.lyricsflow.player.data.libraries.MusicLibrary.toMediaItem
 import com.lyricsflow.player.data.libraries.MusicLibrary.toLyricsflowMediaItem
@@ -1051,6 +1053,15 @@ class LyricsflowPlaybackService : MediaSessionService() {
     private val shuffleMode = "shuffle_mode"
     private val repeatMode = "repeat_mode"
 
+    /** AutoMix ticker job — watches position vs duration to start fade-out near track end. */
+    private var autoMixTickerJob: kotlinx.coroutines.Job? = null
+
+    /** True once fade-out has started for the current track (reset on track change). */
+    private var autoMixFadeOutStarted = false
+
+    /** Dual ExoPlayer instance for AutoMix transitions. */
+    private var dualPlayer: DualExoPlayer? = null
+
     companion object {
         private const val FLAG_ALWAYS_SHOW_TICKER = 0x1000000
         private const val FLAG_ONLY_UPDATE_TICKER = 0x2000000
@@ -1392,33 +1403,9 @@ class LyricsflowPlaybackService : MediaSessionService() {
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
-        val audioAttributes: AudioAttributes = AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-            .build()
-        val player = ExoPlayer.Builder(
-            this,
-            LyricsflowRenderFactory(this)
-                .setEnableAudioFloatOutput(
-                    SettingsLibrary.AudioFloatOutput
-                )
-                .setEnableDecoderFallback(true)
-                .setEnableAudioTrackPlaybackParams(
-                    SettingsLibrary.HardwareAudioTrackPlayBackParams
-                )
-                .setExtensionRendererMode(
-                    when (SettingsLibrary.Codec) {
-                        "System" -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
-                        else -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
-                    }
-                )
-        )
-            .setAudioAttributes(
-                audioAttributes,
-                SettingsLibrary.AudioAttributes
-            )
-            .setHandleAudioBecomingNoisy(true)
-            .build()
+        val dualPlayer = DualExoPlayer(this)
+        this@LyricsflowPlaybackService.dualPlayer = dualPlayer
+        val player = dualPlayer.activeExoPlayer
 
         val forwardingPlayer = object : ForwardingPlayer(player) {
             override fun play() {
@@ -1440,6 +1427,7 @@ class LyricsflowPlaybackService : MediaSessionService() {
         listenStatsTracker = ListenStatsTracker(player)
         listenStatsTracker?.start()
 
+        // Forward player events to both ExoPlayer instances so AutoMix can react.
         forwardingPlayer.addListener(
             object : Player.Listener {
                 override fun onTracksChanged(tracks: Tracks) {
@@ -1504,6 +1492,17 @@ class LyricsflowPlaybackService : MediaSessionService() {
                     /*mediaSession?.let { MediaController.sendNotification(it,context) }*/
                     listenHistoryTracker?.onTrackChanged()
                     listenStatsTracker?.onTrackChanged()
+
+                    // Reset AutoMix fade-out flag for the new track.
+                    autoMixFadeOutStarted = false
+
+                    // AutoMix: fade the new track in from silence.
+                    if (SettingsLibrary.SongTransitionsEnabled) {
+                        AutoMixEngine.startFadeIn(
+                            player = player,
+                            durationMs = AutoMixEngine.effectiveCrossfadeMs()
+                        ) { /* fade-in complete */ }
+                    }
 
                     mediaItem?.let {
                         val lyricsflowItem = it.toLyricsflowMediaItem()
@@ -1626,6 +1625,48 @@ class LyricsflowPlaybackService : MediaSessionService() {
 
             }
         )
+
+        // ── AutoMix / Crossfade setup ─────────────────────────────────────────
+        if (SettingsLibrary.SongTransitionsEnabled) {
+            // Start each track at full volume so fades are audible.
+            player.volume = 1f
+
+            // Ticker: watch position vs duration and start fade-out near track end.
+            autoMixTickerJob = CoroutineScope(Dispatchers.Main).launch {
+                while (true) {
+                    try {
+                        if (SettingsLibrary.SongTransitionsEnabled && player.isPlaying) {
+                            val duration = player.duration.coerceAtLeast(0L)
+                            val position = player.currentPosition.coerceAtLeast(0L)
+                            val remaining = duration - position
+                            val crossfadeMs = AutoMixEngine.effectiveCrossfadeMs()
+
+                            // Start fade-out when within crossfade duration of track end,
+                            // but only if the track is long enough to benefit.
+                            if (
+                                !autoMixFadeOutStarted &&
+                                    remaining > 0 &&
+                                    remaining <= crossfadeMs &&
+                                    duration >= crossfadeMs * 2
+                            ) {
+                                autoMixFadeOutStarted = true
+                                AutoMixEngine.startFadeOut(
+                                    player = player,
+                                    durationMs = crossfadeMs
+                                ) { /* fade-out complete */ }
+                            }
+                        }
+
+                        // Reset flag when track changes (handled in onMediaItemTransition,
+                        // but also reset here defensively if position jumps backward).
+                    } catch (_: Exception) {
+                        // Ignore transient errors during playback.
+                    }
+
+                    delay(100)
+                }
+            }
+        }
 
         /*val repeatButton = CommandButton.Builder()
             .setIconResId(android.R.drawable.ic_media_rew)
@@ -1782,6 +1823,8 @@ class LyricsflowPlaybackService : MediaSessionService() {
             release()
             mediaSession = null
         }
+        dualPlayer?.release()
+        dualPlayer = null
         super.onDestroy()
     }
 

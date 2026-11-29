@@ -104,6 +104,7 @@ import com.lyricsflow.player.code.utils.others.Vibrator
 import com.lyricsflow.player.data.libraries.SettingsLibrary
 import com.lyricsflow.player.data.objects.LibraryObject
 import com.lyricsflow.player.ui.UI
+import com.lyricsflow.player.ui.theme.LocalAdaptiveWindowInfo
 import com.lyricsflow.player.ui.theme.SFProDisplay
 import com.lyricsflow.player.ui.theme.isLyricsFlowInDarkMode
 import com.lyricsflow.player.ui.theme.withNight
@@ -116,6 +117,7 @@ import com.lyricsflow.player.ui.widgets.glass.LiquidGlassCircleButton
 import com.lyricsflow.player.ui.widgets.glass.LiquidGlassPillGroup
 import com.lyricsflow.player.ui.widgets.glass.iosPressScale
 import com.lyricsflow.player.ui.widgets.glass.liquidGlass
+import com.lyricsflow.player.ui.widgets.solarium.variableBlur
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1079,6 +1081,7 @@ fun OnlineArtistView(navController: NavController) {
     var isFollowed by remember(resolvedName) {
         mutableStateOf(SettingsLibrary.isArtistFollowed(resolvedName))
     }
+    val isTablet = LocalAdaptiveWindowInfo.current.isTablet
 
     val heroVideoState = rememberOnlineAnimatedVideoState(
         cacheKey = "artist_hero_${artistId.ifBlank { resolvedName }}",
@@ -1099,9 +1102,187 @@ fun OnlineArtistView(navController: NavController) {
             .background(bgColor),
         contentPadding = PaddingValues(bottom = 185.dp)
     ) {
-        // Apple Music iOS 27 Full-Bleed Artist Hero Banner with Motion Video, Stylized Logo, Concert Pill & 3 Centered Circular Buttons (Screenshot 2)
+        // Apple Music iOS 27 Artist Hero: Editorial Banner (Amr Diab) or Circular Portrait (Lege-Cy)
         item(key = "online_artist_hero") {
             val topSongs = artistDetail?.topSongs.orEmpty()
+            val hasEditorialHero = artistDetail?.hasEditorialHero == true
+            val avatarUrl = artistDetail?.avatarArtworkUrl?.ifBlank { resolvedArtwork } ?: resolvedArtwork
+
+            if (!hasEditorialHero) {
+                // Circular Portrait Mode (e.g. Lege-Cy, Screenshot 2)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(top = 16.dp, bottom = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LiquidGlassCircleButton(
+                            onClick = {
+                                Vibrator.click(context)
+                                navController.popBackStack()
+                            },
+                            size = 42.dp,
+                            backdrop = heroBackdrop
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back",
+                                tint = textColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        LiquidGlassPillGroup(
+                            height = 42.dp,
+                            backdrop = heroBackdrop
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .iosPressScale {
+                                        Vibrator.click(context)
+                                        shareCatalogEntity(context, resolvedName, "", "artist", artistDetail?.id ?: artistId)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = "Share Artist",
+                                    tint = textColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .iosPressScale {
+                                        Vibrator.click(context)
+                                        if (!artistDetail?.bio.isNullOrBlank()) {
+                                            showBioSheet = true
+                                        } else {
+                                            SettingsLibrary.toggleArtistFollowed(resolvedName)
+                                            isFollowed = SettingsLibrary.isArtistFollowed(resolvedName)
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MoreHoriz,
+                                    contentDescription = "More",
+                                    tint = textColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    AsyncImage(
+                        model = avatarUrl,
+                        contentDescription = resolvedName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(148.dp)
+                            .clip(CircleShape)
+                            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)), CircleShape)
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Text(
+                        text = resolvedName,
+                        fontFamily = SFProDisplay,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 32.sp,
+                        color = textColor,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(24.dp)
+                    ) {
+                        LiquidGlassCircleButton(
+                            onClick = {
+                                Vibrator.click(context)
+                                if (!artistDetail?.bio.isNullOrBlank()) {
+                                    showBioSheet = true
+                                } else {
+                                    Toast.makeText(context, resolvedName, Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            size = 44.dp,
+                            backdrop = heroBackdrop
+                        ) {
+                            Text(
+                                text = "i",
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                color = textColor
+                            )
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White,
+                            shadowElevation = 8.dp,
+                            modifier = Modifier
+                                .size(64.dp)
+                                .iosPressScale(enabled = topSongs.isNotEmpty(), pressedScale = 0.93f) {
+                                    Vibrator.click(context)
+                                    val first = topSongs.firstOrNull() ?: return@iosPressScale
+                                    scope.launch(Dispatchers.IO) {
+                                        MediaController.playOnlineTrack(
+                                            track = first,
+                                            contextTracks = topSongs,
+                                            shuffleModeEnabled = false,
+                                            appendSimilar = true
+                                        )
+                                    }
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = "Play Artist",
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                            }
+                        }
+
+                        LiquidGlassCircleButton(
+                            onClick = {
+                                Vibrator.click(context)
+                                SettingsLibrary.toggleArtistFollowed(resolvedName)
+                                isFollowed = SettingsLibrary.isArtistFollowed(resolvedName)
+                            },
+                            size = 44.dp,
+                            backdrop = heroBackdrop
+                        ) {
+                            Icon(
+                                imageVector = if (isFollowed) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                contentDescription = "Favorite Artist",
+                                tint = textColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
+            } else {
+            // Full-bleed Editorial Hero Banner (e.g. Amr Diab, Screenshot 1)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1150,20 +1331,20 @@ fun OnlineArtistView(navController: NavController) {
                     AnimatedAlbumCoverOverlay(state = heroVideoState)
                 }
 
-                // Ambient glow behind the artist logo & buttons
+                // Ambient glow behind the artist logo & buttons — variable blur ported from yourLyrics
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(210.dp)
                         .align(Alignment.BottomCenter)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.Transparent,
-                                    artistAccentColor.copy(alpha = 0.22f),
-                                    bgColor
-                                )
-                            )
+                        .variableBlur(
+                            direction = (0f to 1f),
+                            minRadius = 0.dp,
+                            maxRadius = 28.dp,
+                            rampStart = 0f,
+                            rampEnd = 1f,
+                            surfaceTint = bgColor,
+                            shape = RoundedCornerShape(0.dp)
                         )
                 )
 
@@ -1268,7 +1449,7 @@ fun OnlineArtistView(navController: NavController) {
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = "Concerts Upcoming",
+                                text = "Upcoming Concerts",
                                 fontFamily = SFProDisplay,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.5.sp,
@@ -1380,6 +1561,7 @@ fun OnlineArtistView(navController: NavController) {
                     }
                 }
             }
+            }
         }
 
         if (isLoading) {
@@ -1394,218 +1576,437 @@ fun OnlineArtistView(navController: NavController) {
                 }
             }
         } else {
-            // 1. Featured / Latest Release Rounded Glass Card (Screenshot 2: `1 May 2026`, `Midnight Sun: Girls Trip [E]`, `20 songs`, right `+` circle)
-            artistDetail?.latestRelease?.let { latest ->
-                item(key = "online_artist_latest_release") {
-                    var isLatestSaved by remember(latest.id) {
-                        mutableStateOf(SettingsLibrary.isAlbumSaved(latest.id))
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = cardBg,
-                        border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.08f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                            .iosPressScale(pressedScale = 0.98f) {
-                                Vibrator.click(context)
-                                LibraryObject.openOnlineAlbum(
-                                    albumId = latest.id,
-                                    title = latest.title,
-                                    artist = resolvedName,
-                                    artworkUrl = latest.artworkUrl
-                                )
-                                navController.toUI(UI.OnlineAlbumInfo)
-                            }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            AsyncImage(
-                                model = latest.artworkUrl,
-                                contentDescription = latest.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(96.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                val releaseLabel = latest.editorialSubtitle.ifBlank { latest.releaseYear }
-                                if (releaseLabel.isNotBlank()) {
-                                    Text(
-                                        text = releaseLabel,
-                                        fontFamily = SFProDisplay,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 13.sp,
-                                        color = secondaryColor
-                                    )
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = latest.title,
-                                        fontFamily = SFProDisplay,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.5.sp,
-                                        color = textColor,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    if (latest.isExplicit) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        ExplicitBadge()
-                                    }
-                                }
-                                if (latest.trackCount > 0) {
-                                    Text(
-                                        text = "${latest.trackCount} songs",
-                                        fontFamily = SFProDisplay,
-                                        fontSize = 14.sp,
-                                        color = secondaryColor
-                                    )
-                                }
-                            }
-                            // Right circular `+` / `✓` button (Screenshot 2)
-                            Surface(
-                                shape = CircleShape,
-                                color = Color.White.copy(alpha = if (isDark) 0.12f else 0.08f),
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .iosPressScale {
-                                        Vibrator.click(context)
-                                        SettingsLibrary.toggleAlbumSaved(latest.id)
-                                        isLatestSaved = SettingsLibrary.isAlbumSaved(latest.id)
-                                    }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (isLatestSaved) Icons.Rounded.Check else Icons.Rounded.Add,
-                                        contentDescription = "Add Album",
-                                        tint = textColor,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 2. Top Songs > Section (Screenshot 2)
             val topSongs = artistDetail?.topSongs.orEmpty()
-            if (topSongs.isNotEmpty()) {
-                item(key = "online_artist_top_songs_header") {
+            val latest = artistDetail?.latestRelease
+
+            if (isTablet) {
+                // Tablet layout (Screenshot 1 & 2): Side-by-side Latest Release (left) + Top Songs grid (right)
+                item(key = "online_artist_tablet_row") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { showAllTopSongs = !showAllTopSongs }
-                            .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 24.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(28.dp)
                     ) {
-                        Text(
-                            text = "Top Songs",
-                            fontFamily = SFProDisplay,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 21.sp,
-                            color = textColor
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = "See All Top Songs",
-                            tint = secondaryColor,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        // Left: Latest Release Column (~280dp)
+                        Column(modifier = Modifier.width(280.dp)) {
+                            Text(
+                                text = "Latest Release",
+                                fontFamily = SFProDisplay,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 21.sp,
+                                color = textColor,
+                                modifier = Modifier.padding(bottom = 12.dp)
+                            )
+                            if (latest != null) {
+                                var isLatestSaved by remember(latest.id) {
+                                    mutableStateOf(SettingsLibrary.isAlbumSaved(latest.id))
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = cardBg,
+                                    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.08f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .iosPressScale(pressedScale = 0.98f) {
+                                            Vibrator.click(context)
+                                            LibraryObject.openOnlineAlbum(
+                                                albumId = latest.id,
+                                                title = latest.title,
+                                                artist = resolvedName,
+                                                artworkUrl = latest.artworkUrl
+                                            )
+                                            navController.toUI(UI.OnlineAlbumInfo)
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        AsyncImage(
+                                            model = latest.artworkUrl,
+                                            contentDescription = latest.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(76.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                        )
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(horizontal = 12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            val releaseLabel = latest.editorialSubtitle.ifBlank { latest.releaseYear }
+                                            if (releaseLabel.isNotBlank()) {
+                                                Text(
+                                                    text = releaseLabel,
+                                                    fontFamily = SFProDisplay,
+                                                    fontSize = 11.5.sp,
+                                                    color = secondaryColor
+                                                )
+                                            }
+                                            Text(
+                                                text = latest.title,
+                                                fontFamily = SFProDisplay,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 14.5.sp,
+                                                color = textColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (latest.trackCount > 0) {
+                                                Text(
+                                                    text = "${latest.trackCount} songs",
+                                                    fontFamily = SFProDisplay,
+                                                    fontSize = 12.sp,
+                                                    color = secondaryColor
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = Color.White.copy(alpha = if (isDark) 0.12f else 0.08f),
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .iosPressScale {
+                                                    Vibrator.click(context)
+                                                    SettingsLibrary.toggleAlbumSaved(latest.id)
+                                                    isLatestSaved = SettingsLibrary.isAlbumSaved(latest.id)
+                                                }
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = if (isLatestSaved) Icons.Rounded.Check else Icons.Rounded.Add,
+                                                    contentDescription = "Add Album",
+                                                    tint = textColor,
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Right: Top Songs multi-column row
+                        if (topSongs.isNotEmpty()) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { showAllTopSongs = !showAllTopSongs }
+                                        .padding(bottom = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Top Songs",
+                                        fontFamily = SFProDisplay,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 21.sp,
+                                        color = textColor
+                                    )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = "See All",
+                                        tint = secondaryColor,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+
+                                val displayedSongs = if (showAllTopSongs) topSongs else topSongs.take(8)
+                                val columns = displayedSongs.chunked(4)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                                ) {
+                                    columns.forEach { colSongs ->
+                                        Column(
+                                            modifier = Modifier.width(280.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            colSongs.forEach { song ->
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable {
+                                                            Vibrator.click(context)
+                                                            scope.launch(Dispatchers.IO) {
+                                                                MediaController.playOnlineTrack(
+                                                                    track = song,
+                                                                    contextTracks = topSongs,
+                                                                    shuffleModeEnabled = false,
+                                                                    appendSimilar = true
+                                                                )
+                                                            }
+                                                        }
+                                                        .padding(vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    AsyncImage(
+                                                        model = song.artworkUrl,
+                                                        contentDescription = song.title,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier
+                                                            .size(46.dp)
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                    )
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .padding(horizontal = 10.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = song.title,
+                                                            fontFamily = SFProDisplay,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            fontSize = 14.sp,
+                                                            color = textColor,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = buildString {
+                                                                song.album.takeIf { it.isNotBlank() }?.let { append(it) }
+                                                                song.releaseYear?.let { append(" · $it") }
+                                                            }.ifBlank { resolvedName },
+                                                            fontFamily = SFProDisplay,
+                                                            fontSize = 12.sp,
+                                                            color = secondaryColor,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.MoreHoriz,
+                                                        contentDescription = "More",
+                                                        tint = secondaryColor,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
-
-                val displayedSongs = if (showAllTopSongs) topSongs else topSongs.take(8)
-                itemsIndexed(displayedSongs, key = { idx, s -> "artist_top_song_${s.id}_$idx" }) { index, song ->
-                    Column {
-                        Row(
+            } else {
+                // Mobile stacked layout
+                // 1. Featured / Latest Release Rounded Glass Card (Screenshot 2: `1 May 2026`, `Midnight Sun: Girls Trip [E]`, `20 songs`, right `+` circle)
+                if (latest != null) {
+                    item(key = "online_artist_latest_release") {
+                        var isLatestSaved by remember(latest.id) {
+                            mutableStateOf(SettingsLibrary.isAlbumSaved(latest.id))
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = cardBg,
+                            border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.08f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .iosPressScale(pressedScale = 0.98f) {
                                     Vibrator.click(context)
-                                    scope.launch(Dispatchers.IO) {
-                                        MediaController.playOnlineTrack(
-                                            track = song,
-                                            contextTracks = topSongs,
-                                            shuffleModeEnabled = false,
-                                            appendSimilar = true
+                                    LibraryObject.openOnlineAlbum(
+                                        albumId = latest.id,
+                                        title = latest.title,
+                                        artist = resolvedName,
+                                        artworkUrl = latest.artworkUrl
+                                    )
+                                    navController.toUI(UI.OnlineAlbumInfo)
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AsyncImage(
+                                    model = latest.artworkUrl,
+                                    contentDescription = latest.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(96.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    val releaseLabel = latest.editorialSubtitle.ifBlank { latest.releaseYear }
+                                    if (releaseLabel.isNotBlank()) {
+                                        Text(
+                                            text = releaseLabel,
+                                            fontFamily = SFProDisplay,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 13.sp,
+                                            color = secondaryColor
+                                        )
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = latest.title,
+                                            fontFamily = SFProDisplay,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 16.5.sp,
+                                            color = textColor,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        if (latest.isExplicit) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            ExplicitBadge()
+                                        }
+                                    }
+                                    if (latest.trackCount > 0) {
+                                        Text(
+                                            text = "${latest.trackCount} songs",
+                                            fontFamily = SFProDisplay,
+                                            fontSize = 14.sp,
+                                            color = secondaryColor
                                         )
                                     }
                                 }
-                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = if (isDark) 0.12f else 0.08f),
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .iosPressScale {
+                                            Vibrator.click(context)
+                                            SettingsLibrary.toggleAlbumSaved(latest.id)
+                                            isLatestSaved = SettingsLibrary.isAlbumSaved(latest.id)
+                                        }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (isLatestSaved) Icons.Rounded.Check else Icons.Rounded.Add,
+                                            contentDescription = "Add Album",
+                                            tint = textColor,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Top Songs > Section (Screenshot 2)
+                if (topSongs.isNotEmpty()) {
+                    item(key = "online_artist_top_songs_header") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showAllTopSongs = !showAllTopSongs }
+                                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AsyncImage(
-                                model = song.artworkUrl,
-                                contentDescription = song.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                            Text(
+                                text = "Top Songs",
+                                fontFamily = SFProDisplay,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 21.sp,
+                                color = textColor
                             )
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 14.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = song.title,
-                                        fontFamily = SFProDisplay,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 16.sp,
-                                        color = textColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    if (song.isExplicit) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        ExplicitBadge()
-                                    }
-                                }
-                                val subParts = buildList {
-                                    song.album.takeIf { it.isNotBlank() }?.let { add(it) }
-                                    song.releaseYear?.let { add(it.toString()) }
-                                }
-                                Text(
-                                    text = subParts.joinToString(" · ").ifBlank { resolvedName },
-                                    fontFamily = SFProDisplay,
-                                    fontSize = 13.5.sp,
-                                    color = secondaryColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
                             Icon(
-                                imageVector = Icons.Rounded.MoreHoriz,
-                                contentDescription = "More",
-                                tint = textColor.copy(alpha = 0.72f),
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clickable {
-                                        Vibrator.click(context)
-                                        shareCatalogEntity(context, song.title, song.artist, "song", song.id)
-                                    }
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = "See All Top Songs",
+                                tint = secondaryColor,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
-                        if (index < displayedSongs.lastIndex) {
-                            Spacer(
+                    }
+
+                    val displayedSongs = if (showAllTopSongs) topSongs else topSongs.take(8)
+                    itemsIndexed(displayedSongs, key = { idx, s -> "artist_top_song_${s.id}_$idx" }) { index, song ->
+                        Column {
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 86.dp, end = 20.dp)
-                                    .height(0.5.dp)
-                                    .background(secondaryColor.copy(alpha = 0.18f))
-                            )
+                                    .clickable {
+                                        Vibrator.click(context)
+                                        scope.launch(Dispatchers.IO) {
+                                            MediaController.playOnlineTrack(
+                                                track = song,
+                                                contextTracks = topSongs,
+                                                shuffleModeEnabled = false,
+                                                appendSimilar = true
+                                            )
+                                        }
+                                    }
+                                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AsyncImage(
+                                    model = song.artworkUrl,
+                                    contentDescription = song.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 14.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = song.title,
+                                            fontFamily = SFProDisplay,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 16.sp,
+                                            color = textColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        if (song.isExplicit) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            ExplicitBadge()
+                                        }
+                                    }
+                                    val subParts = buildList {
+                                        song.album.takeIf { it.isNotBlank() }?.let { add(it) }
+                                        song.releaseYear?.let { add(it.toString()) }
+                                    }
+                                    Text(
+                                        text = subParts.joinToString(" · ").ifBlank { resolvedName },
+                                        fontFamily = SFProDisplay,
+                                        fontSize = 13.5.sp,
+                                        color = secondaryColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.MoreHoriz,
+                                    contentDescription = "More",
+                                    tint = textColor.copy(alpha = 0.72f),
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clickable {
+                                            Vibrator.click(context)
+                                            shareCatalogEntity(context, song.title, song.artist, "song", song.id)
+                                        }
+                                )
+                            }
+                            if (index < displayedSongs.lastIndex) {
+                                Spacer(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 86.dp, end = 20.dp)
+                                        .height(0.5.dp)
+                                        .background(secondaryColor.copy(alpha = 0.18f))
+                                )
+                            }
                         }
                     }
                 }

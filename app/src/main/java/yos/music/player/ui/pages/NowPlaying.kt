@@ -168,6 +168,9 @@ import com.lyricsflow.player.code.utils.player.FadeExo.fadePlay
 import com.lyricsflow.player.code.utils.player.VocalAttenuationAudioProcessor
 import com.lyricsflow.player.ui.widgets.glass.liquidGlass
 import com.lyricsflow.player.ui.widgets.glass.liquidGlassCircle
+import com.lyricsflow.player.ui.theme.LocalAdaptiveWindowInfo
+import com.lyricsflow.player.ui.pages.TabletTwoColumnNowPlaying
+import com.lyricsflow.player.ui.widgets.solarium.solariumLiquidGlass
 import com.lyricsflow.player.data.libraries.FavPlayListLibrary
 import com.lyricsflow.player.data.libraries.SettingsLibrary
 import com.lyricsflow.player.data.libraries.LyricsflowMediaItem
@@ -400,6 +403,28 @@ fun NowPlaying(
             }
         }
 
+
+        val adaptiveInfo = LocalAdaptiveWindowInfo.current
+        val playerLayoutStyle = SettingsLibrary.PlayerLayoutStyle
+        val useTabletTwoColumn = remember(adaptiveInfo.isTablet, adaptiveInfo.isLandscape, playerLayoutStyle) {
+            when (playerLayoutStyle) {
+                "iPadOS", "macOS" -> true
+                "iOS" -> false
+                else -> adaptiveInfo.isTablet || adaptiveInfo.isLandscape
+            }
+        }
+
+        if (useTabletTwoColumn) {
+            TabletTwoColumnNowPlaying(
+                mainViewModel = mainViewModel,
+                mediaViewModel = mediaViewModel,
+                navController = navController,
+                onMinimizeNowPlaying = onMinimizeNowPlaying,
+                isPlayingStatusLambda = isPlayingStatusLambda,
+                isPlayingOnChanged = isPlayingOnChanged
+            )
+            return@Surface
+        }
 
         // 实际显示区
         LyricsflowWrapper {
@@ -1109,6 +1134,37 @@ fun NowPlaying(
                                             }
                                         }
                                     }
+
+                                        // AutoMix toggle pill — Apple Music style
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .liquidGlassCircle(
+                                                    surfaceTint = if (SettingsLibrary.SongTransitionsEnabled)
+                                                        Color.White.copy(alpha = 0.88f)
+                                                    else Color.White.copy(alpha = 0.14f)
+                                                )
+                                                .clickable(
+                                                    enabled = showControl.value && alphaAnim.value != 0f,
+                                                    onClick = {
+                                                        Vibrator.click(context)
+                                                        SettingsLibrary.SongTransitionsEnabled =
+                                                            !SettingsLibrary.SongTransitionsEnabled
+                                                        showControl.value = true
+                                                        lastClickTime.longValue = TimeUtils.getNowMills()
+                                                    },
+                                                    indication = null,
+                                                    interactionSource = remember { MutableInteractionSource() }
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(id = R.drawable.ic_nowplaying_repeat),
+                                                contentDescription = if (SettingsLibrary.SongTransitionsEnabled) "AutoMix On" else "AutoMix Off",
+                                                tint = if (SettingsLibrary.SongTransitionsEnabled) Color.Black else Color.White,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
 
                                     PlayerControl(
                                         isPlayingLambda = isPlayingStatusLambda,
@@ -1981,7 +2037,7 @@ private fun SmallMusicListItem(
 }
 
 @Composable
-private fun Lyric(
+internal fun Lyric(
     lrcEntries: () -> List<List<Pair<Float, String>>>,
     lineEndTimes: () -> List<Float>,
     lineTransliterations: () -> List<String?>,

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -101,6 +102,7 @@ fun Settings(navController: NavController) =
 
         var showAuthSheet by remember { mutableStateOf(false) }
         var showDiscordSheet by remember { mutableStateOf(false) }
+        var showAutoMixSheet by remember { mutableStateOf(false) }
 
         val textColor = Color.Black withNight Color.White
         val secondaryColor = (Color.Black withNight Color.White).copy(alpha = 0.58f)
@@ -403,6 +405,63 @@ fun Settings(navController: NavController) =
                         ListHeader(content = stringResource(id = R.string.settings_audio_fade_in_out_desc))
 
                         GroupSpacer()
+                        ListHeader(stringResource(id = R.string.settings_audio_song_transitions_title))
+                        RoundColumn {
+                            SwitchItem(
+                                title = stringResource(id = R.string.settings_audio_song_transitions_enabled),
+                                onClick = {
+                                    SettingsLibrary.SongTransitionsEnabled = !SettingsLibrary.SongTransitionsEnabled
+                                    if (SettingsLibrary.SongTransitionsEnabled && !SettingsLibrary.AutoMixFullSheetShown) {
+                                        SettingsLibrary.AutoMixFullSheetShown = true
+                                        showAutoMixSheet = true
+                                    }
+                                },
+                                checkedLambda = { SettingsLibrary.SongTransitionsEnabled }
+                            )
+                            ListHeader(content = stringResource(id = R.string.settings_audio_song_transitions_desc))
+
+                            Divider()
+                            SelectItem(
+                                title = stringResource(id = R.string.settings_audio_transition_style_title),
+                                desc = stringResource(id = R.string.settings_audio_transition_style_desc),
+                                items = listOf(
+                                    stringResource(id = R.string.settings_audio_transition_automix),
+                                    stringResource(id = R.string.settings_audio_transition_crossfade)
+                                ),
+                                onValueChange = {
+                                    SettingsLibrary.TransitionStyle = it
+                                },
+                                value = SettingsLibrary.TransitionStyle
+                            )
+                            Divider()
+                            if (SettingsLibrary.TransitionStyle == "Crossfade") {
+                                SwitchItem(
+                                    title = stringResource(id = R.string.settings_audio_crossfade_seconds_title),
+                                    onClick = { },
+                                    checkedLambda = { true }
+                                )
+                                // Show current crossfade value as a selectable duration
+                                SelectItem(
+                                    title = stringResource(id = R.string.settings_audio_crossfade_seconds_title),
+                                    desc = stringResource(id = R.string.settings_audio_crossfade_seconds_desc),
+                                    items = listOf("3 seconds", "6 seconds", "10 seconds"),
+                                    onValueChange = {
+                                        SettingsLibrary.CrossfadeSeconds = when (it) {
+                                            "3 seconds" -> 3.0f
+                                            "10 seconds" -> 10.0f
+                                            else -> 6.0f
+                                        }
+                                    },
+                                    value = when (SettingsLibrary.CrossfadeSeconds) {
+                                        3.0f -> "3 seconds"
+                                        10.0f -> "10 seconds"
+                                        else -> "6 seconds"
+                                    }
+                                )
+                            }
+                        }
+
+                        GroupSpacer()
                         ListHeader(stringResource(id = R.string.settings_play))
                         RoundColumn {
                             SwitchItem(
@@ -466,6 +525,13 @@ fun Settings(navController: NavController) =
         if (showDiscordSheet) {
             DiscordLoginBottomSheet(
                 onDismiss = { showDiscordSheet = false }
+            )
+        }
+
+        // AutoMix First-Run Onboarding Sheet
+        if (showAutoMixSheet) {
+            AutoMixFullSheet(
+                onDismiss = { showAutoMixSheet = false }
             )
         }
 
@@ -976,6 +1042,72 @@ private fun AuthInputField(
             cursorBrush = SolidColor(Color(0xFFFA233B)),
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AutoMixFullSheet(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = Color(0xFF16161A),
+        contentColor = Color.White
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier.size(72.dp).clip(CircleShape).background(Color(0xFFFA233B).copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MusicNote,
+                    contentDescription = "AutoMix",
+                    tint = Color(0xFFFA233B),
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+
+            Text(
+                text = stringResource(id = R.string.settings_audio_automix_full_sheet_title),
+                fontFamily = SFProDisplay,
+                fontWeight = FontWeight.Bold,
+                fontSize = 22.sp,
+                color = Color.White
+            )
+            Text(
+                text = stringResource(id = R.string.settings_audio_automix_full_sheet_body),
+                fontFamily = SFProDisplay,
+                fontSize = 15.sp,
+                color = Color.White.copy(alpha = 0.7f),
+                lineHeight = 22.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Box(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    Vibrator.click(context)
+                    onDismiss()
+                },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(id = R.string.settings_audio_automix_full_sheet_ok),
+                    fontFamily = SFProDisplay,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                    color = Color(0xFFFA233B)
+                )
+            }
+        }
     }
 }
 

@@ -132,6 +132,8 @@ import com.lyricsflow.player.ui.pages.HomeNav
 import com.lyricsflow.player.ui.pages.LocalUploadAndTtmlToolsView
 import com.lyricsflow.player.ui.pages.NowPlaying
 import com.lyricsflow.player.ui.pages.NowPlayingPage.Album
+import com.lyricsflow.player.ui.pages.NowPlayingPage.Lyric
+import com.lyricsflow.player.ui.pages.NowPlayingPage.PlayingList
 import com.lyricsflow.player.ui.pages.OnlineAlbumView
 import com.lyricsflow.player.ui.pages.OnlineArtistView
 import com.lyricsflow.player.ui.pages.OnlinePlaylistView
@@ -159,6 +161,11 @@ import com.lyricsflow.player.ui.pages.settings.performance.userinterface.Animate
 import com.lyricsflow.player.ui.pages.settings.performance.userinterface.AnimatedAlbumCoversSetting
 import com.lyricsflow.player.ui.pages.settings.performance.userinterface.ScreenCornerSetDialog
 import com.lyricsflow.player.ui.pages.settings.performance.userinterface.UserInterfaceSetting
+import com.google.accompanist.insets.statusBarsPadding
+import com.lyricsflow.player.ui.theme.ProvideAdaptiveWindowInfo
+import com.lyricsflow.player.ui.theme.LocalAdaptiveWindowInfo
+import com.lyricsflow.player.ui.widgets.glass.TabletCenteredMiniPlayer
+import com.lyricsflow.player.ui.widgets.glass.TabletTopNavPill
 import com.lyricsflow.player.ui.theme.LyricsflowMusicTheme
 import com.lyricsflow.player.ui.theme.LyricsflowRoundedCornerShape
 import com.lyricsflow.player.ui.theme.isLyricsFlowInDarkMode
@@ -202,6 +209,7 @@ class MainActivity : BaseActivity() {
         setContent {
             LyricsflowMusicTheme {
                 ProvideWindowInsets {
+                    ProvideAdaptiveWindowInfo {
                     val context = LocalContext.current
                     val density = LocalDensity.current
 
@@ -782,6 +790,7 @@ class MainActivity : BaseActivity() {
                                         // iOS 26 / BitChord Floating Liquid Glass MiniPlayer (Android 13+ Liquid Glass, Android < 13 normal bar)
                                         LyricsflowWrapper {
                                             if (lyricsflowBottomSheetConfig.showMenu) {
+                                                val adaptiveInfo = LocalAdaptiveWindowInfo.current
                                                 Column(
                                                     Modifier
                                                         .fillMaxSize()
@@ -790,20 +799,52 @@ class MainActivity : BaseActivity() {
                                                                 CompositingStrategy.ModulateAlpha
                                                             this.alpha =
                                                                 lyricsflowBottomSheetConfig.menuAlpha
-                                                        }
+                                                        },
+                                                    horizontalAlignment = Alignment.CenterHorizontally
                                                 ) {
-                                                    LyricsFlowFloatingMiniPlayer(
-                                                        hazeState = hazeState,
-                                                        scrollConnection = tabBarScrollConnection,
-                                                        onExpandClick = {
-                                                            scope.launch {
-                                                                offsetY.animateTo(
-                                                                    parentHeight.intValue.toFloat(),
-                                                                    animationSpec = navSpec
-                                                                )
+                                                    if (adaptiveInfo.isTablet) {
+                                                        TabletCenteredMiniPlayer(
+                                                            onExpandClick = {
+                                                                scope.launch {
+                                                                    offsetY.animateTo(
+                                                                        parentHeight.intValue.toFloat(),
+                                                                        animationSpec = navSpec
+                                                                    )
+                                                                }
+                                                            },
+                                                            onLyricsClick = {
+                                                                nowPageNowPlaying.value = Lyric
+                                                                scope.launch {
+                                                                    offsetY.animateTo(
+                                                                        parentHeight.intValue.toFloat(),
+                                                                        animationSpec = navSpec
+                                                                    )
+                                                                }
+                                                            },
+                                                            onQueueClick = {
+                                                                nowPageNowPlaying.value = PlayingList
+                                                                scope.launch {
+                                                                    offsetY.animateTo(
+                                                                        parentHeight.intValue.toFloat(),
+                                                                        animationSpec = navSpec
+                                                                    )
+                                                                }
                                                             }
-                                                        }
-                                                    )
+                                                        )
+                                                    } else {
+                                                        LyricsFlowFloatingMiniPlayer(
+                                                            hazeState = hazeState,
+                                                            scrollConnection = tabBarScrollConnection,
+                                                            onExpandClick = {
+                                                                scope.launch {
+                                                                    offsetY.animateTo(
+                                                                        parentHeight.intValue.toFloat(),
+                                                                        animationSpec = navSpec
+                                                                    )
+                                                                }
+                                                            }
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -812,44 +853,80 @@ class MainActivity : BaseActivity() {
                             }
                         }
 
-                        // 底部导航栏 (iOS 26 / BitChord Liquid Glass Floating Tab Bar on Android 13+, normal bar on Android < 13)
+                        // 底部/顶部导航栏 (iOS Floating Tab Bar on Mobile, Tablet Top Nav Pill on Tablet)
                         if (lyricsflowBottomSheetConfig.menuAlpha > 0.01f) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        alpha = lyricsflowBottomSheetConfig.menuAlpha
-                                        translationY = height.intValue * lyricsflowBottomSheetConfig.progress
-                                    },
-                                contentAlignment = Alignment.BottomCenter
-                            ) {
-                                LyricsFlowFloatingTabBar(
-                                    selectedIndex = pagerState.currentPage,
-                                    onTabSelected = { selectedIdx ->
-                                        nowLabel.value = when (selectedIdx) {
-                                            0 -> "Home"
-                                            1 -> "New"
-                                            2 -> "Stats"
-                                            3 -> "Library"
-                                            4 -> "Search"
-                                            else -> "Home"
+                            val adaptiveInfo = LocalAdaptiveWindowInfo.current
+                            if (adaptiveInfo.isTablet) {
+                                // Top Floating Pill for Tablet / iPadOS
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .statusBarsPadding()
+                                        .padding(top = 8.dp)
+                                        .graphicsLayer {
+                                            alpha = lyricsflowBottomSheetConfig.menuAlpha
+                                        },
+                                    contentAlignment = Alignment.TopCenter
+                                ) {
+                                    TabletTopNavPill(
+                                        selectedIndex = pagerState.currentPage,
+                                        onTabSelected = { selectedIdx ->
+                                            nowLabel.value = when (selectedIdx) {
+                                                0 -> "Home"
+                                                1 -> "New"
+                                                2 -> "Stats"
+                                                3 -> "Library"
+                                                4 -> "Search"
+                                                else -> "Home"
+                                            }
+                                            if (route.value != UI.HomePage) {
+                                                navController.popBackStack(UI.HomePage, false)
+                                            }
+                                            scope.launch {
+                                                pagerState.scrollToPage(selectedIdx)
+                                            }
                                         }
-                                        if (route.value != UI.HomePage) {
-                                            navController.popBackStack(
-                                                UI.HomePage,
-                                                false
-                                            )
+                                    )
+                                }
+                            } else {
+                                // Bottom Floating Tab Bar for Mobile / Phones
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            alpha = lyricsflowBottomSheetConfig.menuAlpha
+                                            translationY = height.intValue * lyricsflowBottomSheetConfig.progress
+                                        },
+                                    contentAlignment = Alignment.BottomCenter
+                                ) {
+                                    LyricsFlowFloatingTabBar(
+                                        selectedIndex = pagerState.currentPage,
+                                        onTabSelected = { selectedIdx ->
+                                            nowLabel.value = when (selectedIdx) {
+                                                0 -> "Home"
+                                                1 -> "New"
+                                                2 -> "Stats"
+                                                3 -> "Library"
+                                                4 -> "Search"
+                                                else -> "Home"
+                                            }
+                                            if (route.value != UI.HomePage) {
+                                                navController.popBackStack(
+                                                    UI.HomePage,
+                                                    false
+                                                )
+                                            }
+                                            scope.launch {
+                                                pagerState.scrollToPage(selectedIdx)
+                                            }
+                                        },
+                                        hazeState = hazeState,
+                                        scrollConnection = tabBarScrollConnection,
+                                        modifier = Modifier.onSizeChanged {
+                                            height.intValue = it.height
                                         }
-                                        scope.launch {
-                                            pagerState.scrollToPage(selectedIdx)
-                                        }
-                                    },
-                                    hazeState = hazeState,
-                                    scrollConnection = tabBarScrollConnection,
-                                    modifier = Modifier.onSizeChanged {
-                                        height.intValue = it.height
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
 
@@ -864,6 +941,7 @@ class MainActivity : BaseActivity() {
                             )
                         }
                         }
+                    }
                     /*}*/
                 }
             }

@@ -145,6 +145,9 @@ object LyricsFlowApi {
         val heroVideoUrl: String? = null,
         val logoUrl: String = "",
         val keyColorHex: String = "",
+        val hasEditorialHero: Boolean = false,
+        val heroArtworkUrl: String = "",
+        val avatarArtworkUrl: String = "",
         val upcomingConcertBadge: String = "",
         val upcomingConcerts: List<CatalogConcertItem> = emptyList(),
         val bio: String = "",
@@ -426,6 +429,13 @@ object LyricsFlowApi {
     fun parseRawLyricText(rawText: String): LyricsflowParsedLyricData? {
         val trimmed = rawText.trim()
         if (trimmed.isEmpty()) return null
+
+        // Solarium Unified Lyric Parser (supporting TTML, QRC, ELRC, LRC, and Static Lyrics)
+        val unifiedDoc = SolariumLyricsParser.parse(trimmed)
+        if (unifiedDoc.lines.isNotEmpty()) {
+            return unifiedDoc.toParsedLyricData()
+        }
+
         if (LyricsflowTtmlFactory.isTtmlText(trimmed)) {
             LyricsflowTtmlFactory().formatTtmlEntries(trimmed)?.let { return it }
         }
@@ -1690,8 +1700,12 @@ object LyricsFlowApi {
                     val attrs = artistObj.optJSONObject("attributes") ?: artistObj
                     val name = attrs.optString("name").ifBlank { root.optString("artist_name") }.ifBlank { fallbackName }
                     if (name.isNotBlank()) {
-                        val artworkUrl = extractBestArtistOrEntityArtwork(attrs, 1400)
-                        val heroVideoUrl = extractEditorialVideoUrl(attrs.optJSONObject("editorialVideo"))
+                        val rawArt = resolveArtworkUrl(attrs.optJSONObject("artwork"), 1400, 1400)
+                        val heroVid = extractEditorialVideoUrl(attrs.optJSONObject("editorialVideo"))
+                        val edHero = extractEditorialHeroArtworkOnly(attrs, 1400)
+                        val hasEdHero = edHero.isNotBlank() || !heroVid.isNullOrBlank()
+                        val artworkUrl = if (hasEdHero) (edHero.ifBlank { rawArt }) else rawArt
+                        val heroVideoUrl = heroVid
                         val logoUrl = resolveLogoUrl(
                             attrs.optJSONObject("editorialArtwork")?.optJSONObject("musicContentColorLogoTrimmed")?.optString("url")
                         )
@@ -1763,6 +1777,9 @@ object LyricsFlowApi {
                             heroVideoUrl = heroVideoUrl,
                             logoUrl = logoUrl,
                             keyColorHex = keyColorHex,
+                            hasEditorialHero = hasEdHero,
+                            heroArtworkUrl = edHero.ifBlank { heroVid.orEmpty() },
+                            avatarArtworkUrl = rawArt.ifBlank { artworkUrl },
                             bio = bio,
                             genre = genre,
                             origin = origin,
@@ -1817,8 +1834,15 @@ object LyricsFlowApi {
         val name = attr.optString("name").ifBlank { fallbackName }
         if (name.isBlank()) return null
 
-        val artworkUrl = extractBestArtistOrEntityArtwork(attr, 1400)
+        val rawArtworkUrl = resolveArtworkUrl(attr.optJSONObject("artwork"), 1400, 1400)
         val heroVideoUrl = extractEditorialVideoUrl(attr.optJSONObject("editorialVideo"))
+        val editorialHeroArt = extractEditorialHeroArtworkOnly(attr, 1400)
+        val hasEditorialHero = editorialHeroArt.isNotBlank() || !heroVideoUrl.isNullOrBlank()
+        val artworkUrl = if (hasEditorialHero) (editorialHeroArt.ifBlank { rawArtworkUrl }) else rawArtworkUrl
+
+        val avatarArtworkUrl = rawArtworkUrl.ifBlank { artworkUrl }
+        val heroArtworkUrl = editorialHeroArt.ifBlank { heroVideoUrl.orEmpty() }
+
         val logoUrl = resolveLogoUrl(
             attr.optJSONObject("editorialArtwork")?.optJSONObject("musicContentColorLogoTrimmed")?.optString("url")
         )
@@ -2079,6 +2103,9 @@ object LyricsFlowApi {
             heroVideoUrl = heroVideoUrl,
             logoUrl = logoUrl,
             keyColorHex = keyColorHex,
+            hasEditorialHero = hasEditorialHero,
+            heroArtworkUrl = heroArtworkUrl,
+            avatarArtworkUrl = avatarArtworkUrl,
             upcomingConcertBadge = upcomingConcertBadge,
             upcomingConcerts = upcomingConcerts,
             bio = bio,
@@ -2438,6 +2465,53 @@ object LyricsFlowApi {
             if (videoUrl != null) return videoUrl
         }
         return null
+    }
+
+    fun extractEditorialHeroArtworkOnly(attrs: JSONObject?, size: Int = 1400): String {
+        if (attrs == null) return ""
+        val heroArt = attrs.optJSONArray("hero")
+            ?.optJSONObject(0)
+            ?.optJSONArray("content")
+            ?.optJSONObject(0)
+            ?.optJSONObject("artwork")
+        if (heroArt != null) {
+            val u = resolveArtworkUrl(heroArt, size, size)
+            if (u.isNotBlank()) return u
+        }
+
+        val edArt = attrs.optJSONObject("editorialArtwork")
+        if (edArt != null) {
+            val edKeys = listOf(
+                "storeFlowcase",
+                "subscriptionHero",
+                "bannerUber",
+                "centeredFullscreenBackground",
+                "superHeroWide",
+                "FullscreenBackground"
+            )
+            for (k in edKeys) {
+                val u = resolveArtworkUrl(edArt.optJSONObject(k), size, size)
+                if (u.isNotBlank()) return u
+            }
+        }
+
+        val edVid = attrs.optJSONObject("editorialVideo")
+        if (edVid != null) {
+            val vidKeys = listOf(
+                "motionArtistFullscreen16x9",
+                "motionArtistWide16x9",
+                "motionArtistSquare1x1",
+                "motionDetailTall",
+                "motionDetailSquare"
+            )
+            for (k in vidKeys) {
+                val previewObj = edVid.optJSONObject(k)?.optJSONObject("previewFrame")
+                val u = resolveArtworkUrl(previewObj, size, size)
+                if (u.isNotBlank()) return u
+            }
+        }
+
+        return ""
     }
 
     /**

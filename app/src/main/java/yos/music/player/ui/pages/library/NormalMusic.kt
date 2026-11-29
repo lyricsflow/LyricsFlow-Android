@@ -126,6 +126,8 @@ import com.lyricsflow.player.ui.widgets.basic.Title
 import com.lyricsflow.player.ui.widgets.basic.TitleBarIcon
 import com.lyricsflow.player.ui.widgets.basic.LyricsflowWrapper
 import com.lyricsflow.player.ui.widgets.basic.BlurredMenuContainer
+import com.lyricsflow.player.ui.widgets.glass.GlasmioMenuDivider
+import com.lyricsflow.player.ui.widgets.glass.GlasmioMenuItem
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1038,108 +1040,35 @@ fun FloatingMenu(
 @Composable
 fun FloatingMenuItem(
     label: String,
-    icon: ImageVector,
-    trailingIcon: ImageVector? = null,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    trailingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     trailingIconRotated: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val trailingIconRotation = animateFloatAsState(
-        targetValue = if (trailingIconRotated) { 90f } else { 0f },
-        animationSpec = tween(160),
-        label = "FloatingMenuTrailingIconRotation",
+    GlasmioMenuItem(
+        label = label,
+        icon = icon,
+        trailingIcon = trailingIcon,
+        onClick = onClick
     )
-
-    Row(
-        Modifier
-            .fillMaxWidth(0.618f)
-            .height(48.dp)
-            .background((Color.White withNight Color.Black).copy(alpha = 0.32f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            fontSize = 17.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .alpha(0.9f)
-                .padding(end = 18.dp)
-        )
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.onBackground
-        )
-        if (trailingIcon != null) {
-            Icon(
-                imageVector = trailingIcon,
-                contentDescription = null,
-                modifier = Modifier
-                    .padding(start = 8.dp)
-                    .size(20.dp)
-                    .graphicsLayer { rotationZ = trailingIconRotation.value },
-                tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-            )
-        }
-    }
 }
 
 @Composable
 fun FloatingMenuItem(
     label: String,
-    icon: Painter,
-    tint: Color = MaterialTheme.colorScheme.onBackground,
-    trailingIcon: ImageVector? = null,
+    icon: androidx.compose.ui.graphics.painter.Painter,
+    tint: androidx.compose.ui.graphics.Color = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
+    trailingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     trailingIconRotated: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val trailingIconRotation = animateFloatAsState(
-        targetValue = if (trailingIconRotated) { 90f } else { 0f },
-        animationSpec = tween(160),
-        label = "FloatingMenuTrailingIconRotation",
+    GlasmioMenuItem(
+        label = label,
+        painter = icon,
+        tint = tint,
+        trailingIcon = trailingIcon,
+        onClick = onClick
     )
-
-    Row(
-        Modifier
-            .fillMaxWidth(0.618f)
-            .height(48.dp)
-            .background((Color.White withNight Color.Black).copy(alpha = 0.32f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            fontSize = 17.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .alpha(0.9f)
-                .padding(end = 18.dp)
-        )
-        Icon(
-            painter = icon,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
-            tint = tint
-        )
-        if (trailingIcon != null) {
-            Icon(
-                imageVector = trailingIcon,
-                contentDescription = null,
-                modifier = Modifier
-                    .padding(start = 8.dp)
-                    .size(20.dp)
-                    .graphicsLayer { rotationZ = trailingIconRotation.value },
-                tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-            )
-        }
-    }
 }
 
 @Composable
@@ -1445,13 +1374,7 @@ private fun FloatingMenuPlaylistItem(playlist: PlayList, onClick: () -> Unit)
 
 @Composable
 fun FloatingMenuItemDivider() =
-    Spacer(
-        modifier = Modifier
-            .fillMaxWidth(0.618f)
-            .alpha(0.1f)
-            .height(0.65.dp)
-            .background(Color.Black withNight Color.White)
-    )
+    GlasmioMenuDivider()
 
 @Composable
 fun FloatingMenuDivider() =

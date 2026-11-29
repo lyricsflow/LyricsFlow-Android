@@ -37,6 +37,22 @@ fun UserInterfaceSetting(navController: NavController) =
 
                         RoundColumn {
                             SelectItem(
+                                title = "Player Layout",
+                                items = listOf(
+                                    "Auto",
+                                    "iPadOS",
+                                    "macOS",
+                                    "iOS"
+                                ),
+                                value = SettingsLibrary.PlayerLayoutStyle,
+                                onValueChange = {
+                                    SettingsLibrary.PlayerLayoutStyle = it
+                                }
+                            )
+
+                            Divider()
+
+                            SelectItem(
                                 title = stringResource(id = R.string.settings_performance_ui_theme),
                                 items = listOf(
                                     "Auto",
@@ -60,7 +76,7 @@ fun UserInterfaceSetting(navController: NavController) =
                                 checkedLambda = { SettingsLibrary.BarBlurEffect }
                             )
                         }
-                        ListHeader(content = stringResource(id = R.string.settings_performance_ui_blur_effect_desc))
+                        ListHeader(content = "Player layout switches between iPadOS 2-column split, macOS centered view, or iOS phone view. " + stringResource(id = R.string.settings_performance_ui_blur_effect_desc))
 
                         GroupSpacerMedium()
 

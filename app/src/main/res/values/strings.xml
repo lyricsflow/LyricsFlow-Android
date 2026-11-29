@@ -48,6 +48,21 @@
     <string name="settings_others_about">About</string>
     <string name="settings_others_about_desc">About LyricsFlow.</string>
     <string name="settings_audio_fade_in_out_desc">Volume fades in / out when playing / pausing.</string>
+
+    <!-- Song Transitions (AutoMix / Crossfade) -->
+    <string name="settings_audio_song_transitions_title">Song Transitions</string>
+    <string name="settings_audio_song_transitions_desc">Beginnings and endings of songs blend together seamlessly. Albums and some genres will still play without transitions. Unavailable while using AirPlay.</string>
+    <string name="settings_audio_song_transitions_enabled">Song Transitions</string>
+    <string name="settings_audio_transition_style_title">Transition Style</string>
+    <string name="settings_audio_transition_style_desc">Choose how songs blend into each other.</string>
+    <string name="settings_audio_transition_automix">AutoMix</string>
+    <string name="settings_audio_transition_crossfade">Crossfade</string>
+    <string name="settings_audio_crossfade_seconds_title">Crossfade Duration</string>
+    <string name="settings_audio_crossfade_seconds_desc">Seconds to fade between tracks.</string>
+    <string name="settings_audio_automix_full_sheet_title">AutoMix Is On</string>
+    <string name="settings_audio_automix_full_sheet_body">Like a DJ, AutoMix knows when to seamlessly transition one song into the next. Find it in your player next to AutoPlay.</string>
+    <string name="settings_audio_automix_full_sheet_ok">Got It</string>
+    <string name="settings_audio_automix_mixing">Mixing</string>
     <string name="tip_no_lyrics">Lyrics not ready</string>
     <string name="settings_others_statusbarlyric_basic_switch">Master Switch</string>
     <string name="settings_others_statusbarlyric_basic">Basic</string>

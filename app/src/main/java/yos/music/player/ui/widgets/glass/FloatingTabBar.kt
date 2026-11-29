@@ -316,10 +316,15 @@ fun LyricsFlowFloatingTabBar(
             .padding(bottom = (navBottomPadding - 2.dp).coerceAtLeast(8.dp))
     ) {
         CompositionLocalProvider(LocalGlassExport provides barGlass) {
+            // When inline (scrolled down), collapse the tab bar into the current view's icon only.
+            val collapsedIcon = if (isInline) {
+                tabs.firstOrNull { it.index == selectedTabIndex }
+            } else null
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(62.dp)
+                    .height(if (collapsedIcon != null) 44.dp else 62.dp)
                     .then(
                         if (glassSupported) {
                             Modifier.liquidGlass(
@@ -361,132 +366,160 @@ fun LyricsFlowFloatingTabBar(
                                 )
                         }
                     )
-                    .padding(contentPadding)
+                    .padding(contentPadding),
+                contentAlignment = Alignment.Center
             ) {
-                if (showPill && (!glassSupported || pill.isFlat)) {
-                    FlatSelectionPill(
-                        color = indicatorColor,
+                if (collapsedIcon != null) {
+                    // Collapsed state: single current-view icon centered in the pill
+                    val activeColor = AppleMusicRed
+                    val tintColor = activeColor
+
+                    Box(
                         modifier = Modifier
-                            .matchParentSize()
-                            .pillPlacement(
-                                center = { pillCenterInRow(pill.position) },
-                                size = { pill.liveSize(restSize, liftedSize) }
-                            )
-                    )
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .onSizeChanged { rowSize = it }
-                        .layerBackdrop(tabRow)
-                        .pointerInput(Unit) {
-                            var totalDrag = 0f
-                            var dragStartIndex = currentSelectedTabIndex
-                            var direction = 1f
-                            var step = 0f
-                            var holding = false
-                            detectHorizontalDragGestures(
-                                onDragStart = {
-                                    step = currentTabStepPx
-                                    holding = currentSelectedTabIndex >= 0 && step > 0f
-                                    if (!holding) return@detectHorizontalDragGestures
-                                    direction = if (currentIsRtl) -1f else 1f
-                                    totalDrag = 0f
-                                    dragStartIndex = currentSelectedTabIndex
-                                    pill.startDrag()
-                                },
-                                onDragCancel = {
-                                    if (holding) pill.release(currentSelectedTabIndex)
-                                    holding = false
-                                },
-                                onDragEnd = {
-                                    if (!holding) return@detectHorizontalDragGestures
-                                    holding = false
-                                    val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                        .coerceIn(0f, tabs.lastIndex.toFloat())
-                                    val newIndex = absoluteIndexFloat.roundToInt()
-                                    pill.release(newIndex)
-                                    if (newIndex != currentSelectedTabIndex) {
-                                        Vibrator.click(context)
-                                        onTabSelected(newIndex)
-                                    }
-                                },
-                                onHorizontalDrag = { _, delta ->
-                                    if (!holding) return@detectHorizontalDragGestures
-                                    totalDrag += delta * direction
-                                    val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                        .coerceIn(0f, tabs.lastIndex.toFloat())
-                                    pill.dragTo(absoluteIndexFloat)
-                                    val approximateTab = absoluteIndexFloat.roundToInt()
-                                    if (approximateTab != lastHapticTab) {
-                                        Vibrator.click(context)
-                                        lastHapticTab = approximateTab
-                                    }
-                                }
-                            )
-                        },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    tabs.forEach { tab ->
-                        val isHoveredByPill = kotlin.math.abs(pill.position - tab.index) < 0.5f
-                        val isSelected = tab.index == selectedTabIndex || isHoveredByPill
-                        val iconScale by animateFloatAsState(
-                            targetValue = if (isHoveredByPill && !pill.isFlat) 1.15f else if (isSelected) 1.08f else 1f,
-                            animationSpec = spring(
-                                dampingRatio = 0.7f,
-                                stiffness = 350f
-                            ),
-                            label = "glassTabScale"
-                        )
-                        val activeColor = AppleMusicRed
-                        val inactiveColor = if (isDark) Color.White.copy(alpha = 0.85f) else Color.Black.copy(alpha = 0.75f)
-                        val tintColor = if (isSelected) activeColor else inactiveColor
-
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(percent = 50))
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) {
-                                    Vibrator.click(context)
-                                    scrollConnection?.expand()
-                                    onTabSelected(tab.index)
-                                }
-                                .padding(vertical = TAB_VERTICAL_PADDING),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(TAB_ICON_SIZE)
-                                    .graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
-                                    },
-                                contentAlignment = Alignment.Center
+                            .size(TAB_ICON_SIZE)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
                             ) {
-                                AppleMusicTabIcon(
-                                    type = tab.iconType,
-                                    tint = tintColor,
-                                    modifier = Modifier.fillMaxSize()
+                                Vibrator.click(context)
+                                scrollConnection?.expand()
+                                onTabSelected(collapsedIcon.index)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AppleMusicTabIcon(
+                            type = collapsedIcon.iconType,
+                            tint = tintColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                } else {
+                    // Expanded state: all tabs with labels
+                    if (showPill && (!glassSupported || pill.isFlat)) {
+                        FlatSelectionPill(
+                            color = indicatorColor,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .pillPlacement(
+                                    center = { pillCenterInRow(pill.position) },
+                                    size = { pill.liveSize(restSize, liftedSize) }
+                                )
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onSizeChanged { rowSize = it }
+                            .layerBackdrop(tabRow)
+                            .pointerInput(Unit) {
+                                var totalDrag = 0f
+                                var dragStartIndex = currentSelectedTabIndex
+                                var direction = 1f
+                                var step = 0f
+                                var holding = false
+                                detectHorizontalDragGestures(
+                                    onDragStart = {
+                                        step = currentTabStepPx
+                                        holding = currentSelectedTabIndex >= 0 && step > 0f
+                                        if (!holding) return@detectHorizontalDragGestures
+                                        direction = if (currentIsRtl) -1f else 1f
+                                        totalDrag = 0f
+                                        dragStartIndex = currentSelectedTabIndex
+                                        pill.startDrag()
+                                    },
+                                    onDragCancel = {
+                                        if (holding) pill.release(currentSelectedTabIndex)
+                                        holding = false
+                                    },
+                                    onDragEnd = {
+                                        if (!holding) return@detectHorizontalDragGestures
+                                        holding = false
+                                        val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
+                                            .coerceIn(0f, tabs.lastIndex.toFloat())
+                                        val newIndex = absoluteIndexFloat.roundToInt()
+                                        pill.release(newIndex)
+                                        if (newIndex != currentSelectedTabIndex) {
+                                            Vibrator.click(context)
+                                            onTabSelected(newIndex)
+                                        }
+                                    },
+                                    onHorizontalDrag = { _, delta ->
+                                        if (!holding) return@detectHorizontalDragGestures
+                                        totalDrag += delta * direction
+                                        val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
+                                            .coerceIn(0f, tabs.lastIndex.toFloat())
+                                        pill.dragTo(absoluteIndexFloat)
+                                        val approximateTab = absoluteIndexFloat.roundToInt()
+                                        if (approximateTab != lastHapticTab) {
+                                            Vibrator.click(context)
+                                            lastHapticTab = approximateTab
+                                        }
+                                    }
+                                )
+                            },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        tabs.forEach { tab ->
+                            val isHoveredByPill = kotlin.math.abs(pill.position - tab.index) < 0.5f
+                            val isSelected = tab.index == selectedTabIndex || isHoveredByPill
+                            val iconScale by animateFloatAsState(
+                                targetValue = if (isHoveredByPill && !pill.isFlat) 1.15f else if (isSelected) 1.08f else 1f,
+                                animationSpec = spring(
+                                    dampingRatio = 0.7f,
+                                    stiffness = 350f
+                                ),
+                                label = "glassTabScale"
+                            )
+                            val activeColor = AppleMusicRed
+                            val inactiveColor = if (isDark) Color.White.copy(alpha = 0.85f) else Color.Black.copy(alpha = 0.75f)
+                            val tintColor = if (isSelected) activeColor else inactiveColor
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {
+                                        Vibrator.click(context)
+                                        scrollConnection?.expand()
+                                        onTabSelected(tab.index)
+                                    }
+                                    .padding(vertical = TAB_VERTICAL_PADDING),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(TAB_ICON_SIZE)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AppleMusicTabIcon(
+                                        type = tab.iconType,
+                                        tint = tintColor,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(TAB_ICON_LABEL_GAP))
+                                Text(
+                                    text = tab.label,
+                                    fontFamily = SFProDisplay,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp,
+                                    letterSpacing = (-0.1).sp,
+                                    color = tintColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Spacer(modifier = Modifier.height(TAB_ICON_LABEL_GAP))
-                            Text(
-                                text = tab.label,
-                                fontFamily = SFProDisplay,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                fontSize = 10.sp,
-                                lineHeight = 12.sp,
-                                letterSpacing = (-0.1).sp,
-                                color = tintColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
                     }
                 }

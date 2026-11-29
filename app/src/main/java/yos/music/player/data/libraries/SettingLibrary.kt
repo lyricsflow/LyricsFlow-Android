@@ -501,4 +501,70 @@ object SettingsLibrary {
         key = "settings_sleep_timer_fade_duration_ms",
         initialValue = 5000L,
     )
-}
+
+    /**
+     * NowPlaying Player and Lyrics Layout mode:
+     * - "Auto": Follows device (iOS Portrait on Phones, iPadOS Two-Column on Tablets/Landscape)
+     * - "iPadOS": Forces iPadOS 2-column landscape lyrics layout
+     * - "macOS": Desktop/macOS centered lyric flow with Solarium glass
+     * - "iOS": Forces iOS Mobile portrait layout
+     */
+    @Stable
+    var PlayerLayoutStyle by mutableDataSaverStateOf(
+        dataSaverInterface = SettingsSaver,
+        key = "settings_ui_player_layout_style",
+        initialValue = "Auto",
+    )
+
+    /**
+     * Song Transitions (AutoMix / Crossfade) - ported from Apple Music.app.
+     *
+     * TransitionsEnabled: master toggle. When off, tracks play back-to-back with no overlap.
+     * TransitionStyle: "AutoMix" (smart per-transition timing) or "Crossfade" (fixed duration).
+     * CrossfadeSeconds: fixed duration used when TransitionStyle == "Crossfade".
+     * AutoMixFullSheetShown: first-run onboarding sheet presented once.
+     *
+     * Eligibility (from Music.app reverse-engineering): transitions are skipped when
+     * output is to AirPlay 2, when tracks should play gaplessly (same album), or while
+     * a transition is already underway.
+     */
+    @Stable
+    var SongTransitionsEnabled by mutableDataSaverStateOf(
+        dataSaverInterface = SettingsSaver,
+        key = "settings_audio_song_transitions_enabled",
+        initialValue = false,
+    )
+
+    @Stable
+    var TransitionStyle by mutableDataSaverStateOf(
+        dataSaverInterface = SettingsSaver,
+        key = "settings_audio_transition_style",
+        initialValue = "AutoMix",
+    )
+
+    @Stable
+    var CrossfadeSeconds by mutableDataSaverStateOf(
+        dataSaverInterface = SettingsSaver,
+        key = "settings_audio_crossfade_seconds",
+        initialValue = 6.0f,
+    )
+
+    @Stable
+    var AutoMixFullSheetShown by mutableDataSaverStateOf(
+        dataSaverInterface = SettingsSaver,
+        key = "settings_audio_automix_full_sheet_shown",
+        initialValue = false,
+    )
+
+    /** Transition style values */
+    @Stable
+    enum class TransitionStyleEnum {
+        AutoMix, Crossfade
+    }
+
+    fun transitionStyleEnum(): TransitionStyleEnum =
+        when (TransitionStyle) {
+            "Crossfade" -> TransitionStyleEnum.Crossfade
+            else -> TransitionStyleEnum.AutoMix
+        }
+}
